@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CosmoCalor — Бортовой Журнал</title>
+    <link href="https://googleapis.com" rel="stylesheet">
+    <style>
+        :root {
+            --space-bg: #0b0e14;
+            --panel-bg: rgba(20, 26, 35, 0.95);
+            --accent: #00d2ff;
+            --text: #e0e6ed;
+            --success: #00ff88;
+            --danger: #ff4d4d;
+            --p-color: #ffa089; 
+            --f-color: #ffd93d; 
+            --c-color: #6c5ce7; 
+        }
+
+        body {
+            background: var(--space-bg);
+            color: var(--text);
+            font-family: 'Roboto', sans-serif;
+            margin: 0;
+            padding: 15px;
+            background-image: radial-gradient(circle at 50% 50%, #1a1f2c 0%, #0b0e14 100%);
+            min-height: 100vh;
+        }
+
+        .container { max-width: 500px; margin: 0 auto; }
+        h1 { font-family: 'Orbitron', sans-serif; text-align: center; color: var(--accent); letter-spacing: 3px; margin: 10px 0; font-size: 1.5em; }
+
+        .card {
+            background: var(--panel-bg);
+            padding: 18px;
+            border-radius: 15px;
+            border: 1px solid rgba(0, 210, 255, 0.1);
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        label { display: block; font-size: 0.7em; margin-bottom: 4px; opacity: 0.6; text-transform: uppercase; }
+        
+        input, select {
+            width: 100%;
+            padding: 10px;
+            background: #1a1f2c;
+            border: 1px solid #333;
+            color: #fff;
+            border-radius: 6px;
+            box-sizing: border-box;
+            outline: none;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 14px;
+            background: var(--accent);
+            border: none;
+            color: #000;
+            font-weight: bold;
+            font-family: 'Orbitron', sans-serif;
+            cursor: pointer;
+            border-radius: 6px;
+            transition: 0.3s;
+        }
+
+        .btn-report {
+            background: transparent;
+            border: 2px solid var(--success);
+            color: var(--success);
+            margin-top: 15px;
+        }
+
+        .btn-report:hover { background: var(--success); color: #000; }
+
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+        .macro-bars { margin-top: 15px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+        .macro-item { text-align: center; font-size: 0.8em; }
+        .bar-bg { width: 100%; height: 6px; background: #222; border-radius: 3px; margin-top: 5px; overflow: hidden; }
+        .bar-fill { height: 100%; width: 0%; transition: 0.5s ease; }
+
+        #finalReport {
+            display: none;
+            border: 1px solid var(--success);
+            animation: slideUp 0.5s ease;
+        }
+
+        @keyframes slideUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .report-title { font-family: 'Orbitron'; font-size: 0.9em; color: var(--success); margin-bottom: 10px; text-align: center; border-bottom: 1px solid rgba(0,255,136,0.2); padding-bottom: 5px;}
+        .report-text { font-size: 0.95em; line-height: 1.5; white-space: pre-wrap; }
+
+        .meal-item {
+            background: rgba(255,255,255,0.02);
+            padding: 8px 12px;
+            margin-bottom: 5px;
+            border-radius: 6px;
+            font-size: 0.8em;
+            display: flex;
+            justify-content: space-between;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>COSMOCALOR</h1>
+
+    <!-- ПАРАМЕТРЫ -->
+    <div class="card">
+        <div class="stats-grid">
+            <div class="input-group"><label>Вес (кг)</label><input type="number" id="weight" value="70"></div>
+            <div class="input-group"><label>Рост (см)</label><input type="number" id="height" value="175"></div>
+            <div class="input-group"><label>Возраст</label><input type="number" id="age" value="25"></div>
+            <div class="input-group">
+                <label>Пол</label>
+                <select id="gender"><option value="male">М</option><option value="female">Ж</option></select>
+            </div>
+        </div>
+        <button class="btn" style="margin-top:10px" onclick="calculateNorms()">Рассчитать систему</button>
+    </div>
+
+    <!-- МОНИТОРИНГ -->
+    <div class="card">
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div id="targetKcal" style="font-size: 1.2em; font-weight: bold; color: var(--accent);">0</div>
+                <label>План Ккал</label>
+            </div>
+            <div class="stat-box">
+                <div id="currentKcal" style="font-size: 1.2em; font-weight: bold; color: var(--success);">0</div>
+                <label>Факт</label>
+            </div>
+        </div>
+
+        <div class="macro-bars">
+            <div class="macro-item">
+                <span id="p-stat">0/0</span>г
+                <label>Белки</label>
+                <div class="bar-bg"><div id="p-bar" class="bar-fill" style="background:var(--p-color)"></div></div>
+            </div>
+            <div class="macro-item">
+                <span id="f-stat">0/0</span>г
+                <label>Жиры</label>
+                <div class="bar-bg"><div id="f-bar" class="bar-fill" style="background:var(--f-color)"></div></div>
+            </div>
+            <div class="macro-item">
+                <span id="c-stat">0/0</span>г
+                <label>Угли</label>
+                <div class="bar-bg"><div id="c-bar" class="bar-fill" style="background:var(--c-color)"></div></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ВВОД ЕДЫ -->
+    <div class="card">
+        <div class="input-group"><label>Продукт</label><input type="text" id="foodName" placeholder="Что съели?"></div>
+        <div class="stats-grid" style="margin-top:10px">
+            <div class="input-group"><label>Ккал</label><input type="number" id="foodKcal"></div>
+            <div class="input-group"><label>Б</label><input type="number" id="foodProt"></div>
+            <div class="input-group"><label>Ж</label><input type="number" id="foodFat"></div>
+            <div class="input-group"><label>У</label><input type="number" id="foodCarb"></div>
+        </div>
+        <button class="btn" style="background: var(--success); margin-top:10px" onclick="addFood()">Добавить в лог</button>
+        
+        <button class="btn btn-report" onclick="showReport()">Сформировать бортовой отчет</button>
+    </div>
+
+    <!-- ЗАКЛЮЧЕНИЕ -->
+    <div id="finalReport" class="card">
+        <div class="report-title">✦ ЗАКЛЮЧЕНИЕ ПО СМЕНЕ ✦</div>
+        <div id="reportContent" class="report-text"></div>
+    </div>
+
+    <div id="foodLog"></div>
+</div>
+
+<script>
+    let norms = { kcal: 0, p: 0, f: 0, c: 0 };
+    let current = { kcal: 0, p: 0, f: 0, c: 0 };
+
+    function calculateNorms() {
+        const w = parseFloat(document.getElementById('weight').value);
+        const h = parseFloat(document.getElementById('height').value);
+        const a = parseFloat(document.getElementById('age').value);
+        const g = document.getElementById('gender').value;
+
+        // Средняя формула (Миффлин-Сан Жеор)
+        let baseKcal = (g === 'male') ? (10*w + 6.25*h - 5*a + 5) : (10*w + 6.25*h - 5*a - 161);
+        norms.kcal = Math.round(baseKcal * 1.2); 
+
+        // Расчет для "обычного" человека (Белки 1.2г/кг, Жиры 0.9г/кг, остальное Угли)
+        norms.p = Math.round(w * 1.2);
+        norms.f = Math.round(w * 0.9);
+        norms.c = Math.round((norms.kcal - (norms.p * 4) - (norms.f * 9)) / 4);
+
+        document.getElementById('targetKcal').innerText = norms.kcal;
+        updateUI();
+    }
+
+    function addFood() {
+        if (norms.kcal === 0) return alert("Сначала рассчитай нормы!");
+        
+        current.kcal += parseFloat(document.getElementById('foodKcal').value) || 0;
+        current.p += parseFloat(document.getElementById('foodProt').value) || 0;
+        current.f += parseFloat(document.getElementById('foodFat').value) || 0;
+        current.c += parseFloat(document.getElementById('foodCarb').value) || 0;
+
+        const log = document.getElementById('foodLog');
+        const item = document.createElement('div');
+        item.className = 'meal-item';
+        item.innerHTML = `<span>${document.getElementById('foodName').value || 'Прием пищи'}</span> <span>${document.getElementById('foodKcal').value || 0} кк</span>`;
+        log.prepend(item);
+
+        ['foodName','foodKcal','foodProt','foodFat','foodCarb'].forEach(id => document.getElementById(id).value = '');
+        updateUI();
+    }
+
+    function updateUI() {
+        document.getElementById('currentKcal').innerText = Math.round(current.kcal);
+        document.getElementById('p-stat').innerText = `${Math.round(current.p)}/${norms.p}`;
+        document.getElementById('f-stat').innerText = `${Math.round(current.f)}/${norms.f}`;
+        document.getElementById('c-stat').innerText = `${Math.round(current.c)}/${norms.c}`;
+
+        document.getElementById('p-bar').style.width = Math.min((current.p / norms.p) * 100, 100) + '%';
+        document.getElementById('f-bar').style.width = Math.min((current.f / norms.f) * 100, 100) + '%';
+        document.getElementById('c-bar').style.width = Math.min((current.c / norms.c) * 100, 100) + '%';
+    }
+
+    function showReport() {
+        if (norms.kcal === 0 || current.kcal === 0) return alert("Журнал пуст! Сначала добавь записи.");
+        
+        const reportDiv = document.getElementById('finalReport');
+        const content = document.getElementById('reportContent');
+        reportDiv.style.display = "block";
+
+        const diffKcal = norms.kcal - current.kcal;
+        let verdict = "";
+        let advice = "";
+
+        // Анализ калорий
+        if (diffKcal > 300) {
+            verdict = "Двигатель работает на малых оборотах. Ты недобрал калорий сегодня.";
+            advice = "Попробуй добавить легкий перекус перед сном (например, немного творога), чтобы организм не голодал ночью.";
+        } else if (Math.abs(diffKcal) <= 300) {
+            verdict = "Идеальная стабилизация! Ресурсы распределены мастерски.";
+            advice = "Ты отлично чувствуешь свою норму. Продолжай в том же духе, это залог стабильного веса и энергии.";
+        } else {
+            verdict = "Зафиксирован перерасход энергии. Сегодня ты съел больше плана.";
+            advice = "Ничего критичного! Завтра постарайся сделать упор на овощи и чистую воду. Мы все люди, а не роботы.";
+        }
+
+        // Дополнительный совет по БЖУ
+        let macroAdvice = "";
+        if (current.p < norms.p * 0.8) macroAdvice = "\n\n⚠️ Обрати внимание: маловато белков. Они нужны для восстановления сил, даже если ты не в спортзале.";
+        if (current.f > norms.f * 1.2) macroAdvice = "\n\n⚠️ Замечен избыток жиров. Попробуй завтра заменить жареное на запеченное.";
+
+        content.innerText = `${verdict}\n\n${advice}${macroAdvice}\n\nТы — молодец, что заполнил журнал. Это первый шаг к полному контролю над своим состоянием. Увидимся на следующей смене!`;
+        
+        reportDiv.scrollIntoView({ behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
